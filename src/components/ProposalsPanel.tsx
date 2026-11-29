@@ -94,7 +94,7 @@ export function ProposalsPanel({ order, token, proposalId, onAccepted }: Props) 
     current.includes(id) ? current.filter((item) => item !== id) : current.length < maxCompared ? [...current, id] : current)
 
   return (
-    <article className="panel order-summary">
+    <article className="panel order-summary proposals-panel">
       <h2>Propostas do pedido #{orderNumber(order)}</h2>
       {data.length === 0 ? (
         <p role="status">Nenhuma proposta recebida ainda. Assim que um profissional enviar, ela aparece aqui.</p>
@@ -118,10 +118,12 @@ export function ProposalsPanel({ order, token, proposalId, onAccepted }: Props) 
               const checked = selected.includes(proposal.id)
               return (
                 <li className="proposal-item" key={proposal.id}>
-                  <strong>{proposal.providerName}</strong>
-                  <Badges proposal={proposal} />
+                  <header className="proposal-card-heading">
+                    <h3>{proposal.providerName}</h3>
+                    <Badges proposal={proposal} />
+                  </header>
                   <dl>
-                    <div><dt>Valor</dt><dd>{orderMoney(proposal.value)}</dd></div>
+                    <div className="proposal-price"><dt>Valor</dt><dd>{orderMoney(proposal.value)}</dd></div>
                     <div><dt>Prazo</dt><dd>{proposal.deadline ?? 'Não informado'}</dd></div>
                     <div><dt>Garantia</dt><dd>{proposal.warranty ?? 'Não informada'}</dd></div>
                     <div><dt>Avaliação</dt><dd>{ratingLabel(proposal.providerRating)}</dd></div>

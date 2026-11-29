@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useMatch, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { MyOrders } from '../MyOrders'
 import { useCustomerSession } from '../../services/useCustomerSession'
 import { useDashboardData, useOrderDetail, useOrdersList } from '../../services/useDashboardData'
 import { orderStageFilters, toOrder, type OrderStageFilter, type OrderStatusDto } from '../../services/dashboardApi'
-import { canChangeOrder } from '../../services/orders'
+import { canCancelOrder } from '../../services/orders'
 import { Icon } from '../../components/Icon'
 import { Modal } from '../../components/Modal'
 import { NewOrderPage } from '../NewOrder'
@@ -42,6 +42,8 @@ const listHeadings: Partial<Record<NavKey, { title: string; description: string 
 export function Dashboard() {
   const routerNavigate = useNavigate()
   const location = useLocation()
+  const main = useRef<HTMLElement>(null)
+  useEffect(() => { main.current?.scrollTo({ top: 0 }) }, [location.pathname])
   const { orderId } = useParams()
   const newOrderRoute = !!useMatch('/pedidos/novo')
   const editRoute = !!useMatch('/pedidos/:orderId/editar')
@@ -180,7 +182,7 @@ export function Dashboard() {
             </button>
           </div>
         </header>
-        <main id="main" tabIndex={-1}>
+        <main ref={main} id="main" tabIndex={-1}>
           {session.loading || dashboard.loading ? <p role="status">Carregando sua conta e seus pedidos…</p>
             : failure ? <section className="panel order-summary" role="alert">
               <h1>Não foi possível carregar sua conta</h1><p>{failure}</p>
@@ -239,12 +241,12 @@ export function Dashboard() {
           <p role="alert">{reviewOrder.error.status === 404 ? 'Este pedido não está disponível para sua conta.' : reviewOrder.error.message}</p>
         </Modal>}
       {!session.loading && urlModal.current === 'cancelar-pedido' && session.accessToken && reviewOrder.data
-        && (canChangeOrder(toOrder(reviewOrder.data, session.customerId!))
+        && (canCancelOrder(toOrder(reviewOrder.data, session.customerId!))
           ? <CancelOrderModal key={`${session.accessToken}:${reviewOrder.data.id}`} order={toOrder(reviewOrder.data, session.customerId!)}
             token={session.accessToken} onClose={urlModal.close} onCancelled={() => orderChanged('Pedido cancelado.')} />
           : <Modal size="sm" title="Cancelar pedido" onClose={urlModal.close}
             footer={<button type="button" className="button button-secondary" onClick={urlModal.close}>Fechar</button>}>
-            <p role="alert">Este pedido não pode mais ser alterado: ele já foi cancelado, concluído, está em andamento ou teve uma proposta aceita.</p>
+            <p role="alert">Este pedido não pode mais ser alterado: ele já foi cancelado, concluído, está em andamento ou já recebeu propostas.</p>
           </Modal>)}
       {!session.loading && urlModal.current === 'concluir-pedido' && session.accessToken && reviewOrder.data
         && (toOrder(reviewOrder.data, session.customerId!).status === 'progress'

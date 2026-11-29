@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { OrderForm } from '../../components/OrderForm'
 import { updateOrder, uploadOrderPhoto } from '../../services/dashboardApi'
-import { canChangeOrder, orderToForm } from '../../services/orders'
+import { canEditOrder, orderToForm } from '../../services/orders'
 import type { NewOrder, Order } from '../../types/orders'
 import type { ApiError } from '../../services/api'
 import '../NewOrder/NewOrder.css'
@@ -65,10 +65,10 @@ export function EditOrderPage({ orderId, order, loading, error, token, onSaved, 
       <Link className="button button-secondary" to="/pedidos">Voltar para meus pedidos</Link>
     </article>
   )
-  if (!canChangeOrder(order)) return (
+  if (!canEditOrder(order)) return (
     <article className="panel order-summary" role="alert">
       <h1>Editar pedido</h1>
-      <p>Este pedido não pode mais ser alterado: ele já foi cancelado, concluído, está em andamento ou teve uma proposta aceita.</p>
+      <p>Este pedido não pode mais ser alterado: ele já foi cancelado, concluído, está em andamento ou já recebeu propostas.</p>
       {back}
     </article>
   )

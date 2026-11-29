@@ -32,7 +32,7 @@ registerHooks({
   },
 })
 
-const { customerOrders, customerOrder, orderMoney, orderDate, canChangeOrder, orderToForm, orderStatusLabel, hasPaymentStep, nextStep } = await import('../src/services/orders.ts')
+const { customerOrders, customerOrder, orderMoney, orderDate, canCancelOrder, canEditOrder, orderToForm, orderStatusLabel, hasPaymentStep, nextStep } = await import('../src/services/orders.ts')
 const { parseSummary, parsePage, parseDetail, parseUser, parseLogin, parseAssistantReply, isUuid, updateOrder, cancelOrder, completeOrder, toOrder, getOrders } = await import('../src/services/dashboardApi.ts')
 const { parseProfile } = await import('../src/services/accountApi.ts')
 const { scopeToOrder } = await import('../src/services/orderDraft.ts')
@@ -437,12 +437,17 @@ test('the proposals tab asks for login without a session and loads from the API 
   assert.match(renderOrders({ orders: [order], customerId, orderId: id, view: 'propostas', token: 'abc' }), /Carregando propostas/)
 })
 
-test('only open orders without an accepted proposal can be edited or cancelled', () => {
+test('editing stops at the first proposal, while cancellation stops at acceptance', () => {
   const base = { id: randomUUID(), customerId: randomUUID(), title: 'Serviço', category: 'Pedido', location: '', description: '', icon: 'bag', proposals: 0 }
-  assert.equal(canChangeOrder({ ...base, status: 'waiting' }), true)
-  assert.equal(canChangeOrder({ ...base, status: 'waiting', proposalList: [proposal({ status: 'Sent' }), proposal({ status: 'NotChosen' })] }), true)
-  assert.equal(canChangeOrder({ ...base, status: 'waiting', proposalList: [proposal({ status: 'Chosen' })] }), false)
-  for (const status of ['progress', 'completed', 'cancelled']) assert.equal(canChangeOrder({ ...base, status }), false)
+  const open = { ...base, status: 'waiting' }
+  assert.equal(canEditOrder(open), true)
+  assert.equal(canEditOrder({ ...open, proposals: 1 }), false)
+  assert.equal(canEditOrder({ ...open, receivedProposals: true }), false)
+  assert.equal(canCancelOrder({ ...open, proposals: 1 }), true)
+  assert.equal(canCancelOrder(open), true)
+  assert.equal(canCancelOrder({ ...base, status: 'waiting', proposalList: [proposal({ status: 'Sent' }), proposal({ status: 'NotChosen' })] }), true)
+  assert.equal(canCancelOrder({ ...base, status: 'waiting', proposalList: [proposal({ status: 'Chosen' })] }), false)
+  for (const status of ['progress', 'completed', 'cancelled']) assert.equal(canCancelOrder({ ...base, status }), false)
 })
 
 test('the edit form starts from the order data without placeholder texts', () => {
@@ -493,15 +498,18 @@ test('the order form switches to edit mode with the saved photos and a save butt
   assert.doesNotMatch(created, /Fotos já salvas/)
 })
 
-test('order details offer edit and cancel only while nothing was accepted and show the cancellation reason', () => {
+test('order details hide editing after a proposal and keep cancellation until acceptance', () => {
   const id = randomUUID(), customerId = randomUUID()
-  const order = (extra) => ({ id, customerId, title: 'Serviço', category: 'Pedido', location: '', description: 'Descrição do pedido', status: 'waiting', icon: 'bag', proposals: 1, ...extra })
+  const order = (extra) => ({ id, customerId, title: 'Serviço', category: 'Pedido', location: '', description: 'Descrição do pedido', status: 'waiting', icon: 'bag', proposals: 0, ...extra })
   const open = renderOrders({ orders: [order()], customerId, orderId: id })
   assert.match(open, />Editar pedido<\/a>/)
   assert.match(open, />Cancelar pedido<\/a>/)
   assert.match(open, new RegExp(`href="/pedidos/${id}/editar"[^>]*>Editar pedido<`))
   assert.doesNotMatch(open, /modal=editar-pedido/)
   assert.match(open, new RegExp(`modal=cancelar-pedido&amp;pedido=${id}`))
+  const received = renderOrders({ orders: [order({ proposals: 1 })], customerId, orderId: id })
+  assert.doesNotMatch(received, />Editar pedido<\/a>/)
+  assert.match(received, />Cancelar pedido<\/a>/)
   for (const closed of [order({ proposalList: [proposal({ status: 'Chosen' })] }), order({ status: 'progress' }), order({ status: 'completed' })]) {
     const html = renderOrders({ orders: [closed], customerId, orderId: id })
     assert.doesNotMatch(html, /Editar pedido|Cancelar pedido/)
@@ -748,9 +756,9 @@ test('the stage from the API is read, validated and shown in the order status', 
 })
 
 test('an order waiting for signatures or payment can no longer be edited or cancelled', () => {
-  assert.equal(canChangeOrder(stageOrder()), true)
-  assert.equal(canChangeOrder(stageOrder({ stage: 'AwaitingSignatures' })), false)
-  assert.equal(canChangeOrder(stageOrder({ stage: 'AwaitingPayment' })), false)
+  assert.equal(canCancelOrder(stageOrder()), true)
+  assert.equal(canCancelOrder(stageOrder({ stage: 'AwaitingSignatures' })), false)
+  assert.equal(canCancelOrder(stageOrder({ stage: 'AwaitingPayment' })), false)
 })
 
 test('the payment step and the next action follow the order stage', () => {

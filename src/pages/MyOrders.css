@@ -29,3 +29,25 @@
 .order-tab { padding: 10px 14px; border-bottom: 3px solid transparent; margin-bottom: -1px; font-weight: 600; color: var(--color-muted); white-space: nowrap; text-decoration: none; }
 .order-tab:hover { color: var(--color-text); }
 .order-tab.active { color: var(--color-primary); border-bottom-color: var(--color-primary); }
+
+.order-detail-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--spacing-md); }
+.order-detail-column { display: grid; align-content: start; gap: var(--spacing-md); min-width: 0; }
+.order-detail-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: var(--spacing-sm); }
+.order-detail-label { color: var(--color-muted); font-size: var(--font-size-sm); }
+.order-detail-main section { border-top: 1px solid var(--color-border); padding-top: var(--spacing-md); }
+.order-detail-main section p { white-space: pre-wrap; }
+.order-detail-main section h3 { margin-bottom: var(--spacing-sm); }
+.order-summary .order-detail-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: var(--spacing-sm); }
+.order-detail-facts > div { padding: var(--spacing-sm); background: var(--color-background); border-radius: var(--radius-sm); }
+.order-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 110px), 1fr)); gap: var(--spacing-sm); }
+.order-photo-grid button { aspect-ratio: 4 / 3; overflow: hidden; padding: 0; cursor: zoom-in; border-radius: var(--radius-sm); }
+.order-photo-grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.order-photo-dialog { position: fixed; inset: 0; margin: auto; width: min(94vw, 920px); max-height: 94dvh; padding: 0; border: 0; border-radius: var(--radius-md); }
+.order-photo-dialog::backdrop { background: #132034d9; }
+.order-photo-viewer { padding: var(--spacing-sm); }
+.order-photo-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--spacing-xs); margin-bottom: var(--spacing-sm); }
+.order-photo-image { display: grid; place-items: center; max-height: 72dvh; overflow: auto; background: var(--color-background); }
+.order-photo-image img { display: block; max-width: 100%; max-height: 72dvh; object-fit: contain; }
+.order-photo-image.is-zoomed { display: block; }
+.order-photo-image.is-zoomed img { width: 175%; max-width: none; max-height: none; }
+@media (max-width: 780px) { .order-detail-layout { grid-template-columns: minmax(0, 1fr); } }

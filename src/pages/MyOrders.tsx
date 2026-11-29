@@ -1,3 +1,4 @@
+import { OrderPhotoGallery } from '../components/OrderPhotoGallery'
 import { useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { modalLink } from '../services/modalRoute'
@@ -7,7 +8,7 @@ import { ContractPanel } from '../components/ContractPanel'
 import { PaymentPanel } from '../components/PaymentPanel'
 import { sameFilter, statusFilters, type OrderFilter } from '../services/orderFilters'
 import {
-  canChangeOrder,
+  canEditOrder, canCancelOrder,
   hasChosenProposal,
   hasPaymentStep,
   nextStep,
@@ -137,46 +138,56 @@ function Tracking({ order }: { order: Order }) {
 
 function OrderDetails({ order }: { order: Order }) {
   const location = useLocation()
+  const services = order.scope?.specifications?.split(/\r?\n/).map((line) => line.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean)
+
   return (
-    <article className="panel order-summary">
-      <h2>Pedido #{orderNumber(order)} · {order.title}</h2>
-      <OrderStatus order={order} />
-      <NextStepCard order={order} />
-      {order.status === 'completed' && <Link className="button button-primary" to={`/pedidos/${order.id}/avaliar`}>Avaliar serviço</Link>}
-      {canChangeOrder(order) && (
-        <div className="order-actions">
-          <Link className="button button-secondary" to={`/pedidos/${order.id}/editar`}>Editar pedido</Link>
-          <Link className="button button-ghost button-ghost-danger" {...modalLink(location.pathname, location.search, 'cancelar-pedido', order.id)}>Cancelar pedido</Link>
-        </div>
-      )}
-      <dl>
-        <div><dt>Data de realização</dt><dd>{orderDate(order.createdAt)}</dd></div>
-        {order.updatedAt && <div><dt>Última atualização</dt><dd>{orderDate(order.updatedAt)}</dd></div>}
-        {order.category !== 'Pedido' && <div><dt>Categoria</dt><dd>{order.category}</dd></div>}
-        {order.location !== 'Localização não informada' && <div><dt>Localização</dt><dd>{order.location}</dd></div>}
-      </dl>
-      {order.status === 'cancelled' && order.cancellationReason && (
-        <>
-          <h3>Motivo do cancelamento</h3>
-          <p>{order.cancellationReason}</p>
-        </>
-      )}
-      <h3>Descrição</h3>
-      <p>{order.description}</p>
-      {order.scope && (
-        <>
-          <h3>Escopo solicitado</h3>
-          <p>{order.scope.specifications}</p>
-          <p>{order.scope.details}</p>
-          <p>Urgência: {order.scope.urgency}</p>
-        </>
-      )}
-      {!!order.photoUrls?.length && (
-        <div className="scope-photos">
-          {order.photoUrls.map((url) => <img key={url} src={url} alt={`Foto do pedido ${order.title}`} />)}
-        </div>
-      )}
-    </article>
+    <div className="order-detail-layout">
+      <div className="order-detail-column">
+        <article className="panel order-summary order-detail-main">
+          <header className="order-detail-header">
+            <div>
+              <p className="order-detail-label">Pedido #{orderNumber(order)}</p>
+              <h2>{order.title}</h2>
+            </div>
+            <OrderStatus order={order} />
+          </header>
+          <section>
+            <h3>Escopo do pedido</h3>
+            <dl className="order-detail-facts">
+              <div><dt>Tipo de serviço</dt><dd>{order.category}</dd></div>
+              <div><dt>Localização</dt><dd>{order.location}</dd></div>
+              <div><dt>Prioridade</dt><dd>{order.scope?.urgency || 'Não informada'}</dd></div>
+              <div><dt>Publicado em</dt><dd>{orderDate(order.createdAt)}</dd></div>
+            </dl>
+          </section>
+          <section><h3>Descrição do problema</h3><p>{order.description || 'Descrição não informada.'}</p></section>
+          {order.scope?.details && <section><h3>Detalhes adicionais</h3><p>{order.scope.details}</p></section>}
+          {!!services?.length && <section><h3>Serviços necessários</h3><ul>{services.map((service, index) => <li key={index}>{service}</li>)}</ul></section>}
+          {order.status === 'cancelled' && order.cancellationReason && <section><h3>Motivo do cancelamento</h3><p>{order.cancellationReason}</p></section>}
+        </article>
+        {!!order.photoUrls?.length && <OrderPhotoGallery urls={order.photoUrls} />}
+      </div>
+      <aside className="order-detail-column">
+        <NextStepCard order={order} />
+        <article className="panel order-summary">
+          <h2>Sobre o pedido</h2>
+          <dl className="order-detail-facts">
+            <div><dt>Propostas recebidas</dt><dd>{order.proposals}</dd></div>
+            {order.updatedAt && <div><dt>Última atualização</dt><dd>{orderDate(order.updatedAt)}</dd></div>}
+          </dl>
+          {order.status === 'completed' && <Link className="button button-primary" to={`/pedidos/${order.id}/avaliar`}>Avaliar serviço</Link>}
+          {canCancelOrder(order) && (
+            <>
+              {!canEditOrder(order) && <p className="order-detail-label">Este pedido já recebeu propostas. A edição fica indisponível.</p>}
+              <div className="order-actions">
+                {canEditOrder(order) && <Link className="button button-secondary" to={`/pedidos/${order.id}/editar`}>Editar pedido</Link>}
+                <Link className="button button-ghost button-ghost-danger" {...modalLink(location.pathname, location.search, 'cancelar-pedido', order.id)}>Cancelar pedido</Link>
+              </div>
+            </>
+          )}
+        </article>
+      </aside>
+    </div>
   )
 }
 
@@ -283,16 +294,17 @@ export function MyOrders({ orders, customerId, orderId, search, loading, error, 
   }
 
   return (
-    <section className="my-orders">
+    <section className={view === 'contrato' ? 'my-orders my-orders-contract' : 'my-orders'}>
       <div className="page-heading">
         <div>
           <h1 ref={heading} tabIndex={-1}>
             {orderId === undefined ? listHeading?.title ?? 'Meus pedidos' : view ? tabHeadings[view] : 'Detalhes do pedido'}
           </h1>
-          <p>{orderId === undefined ? listHeading?.description ?? 'Todos os seus pedidos, do mais recente ao mais antigo. A busca considera os pedidos desta página.' : 'Informações do pedido selecionado.'}</p>
+          {view !== 'contrato' && <p>{orderId === undefined ? listHeading?.description ?? 'Todos os seus pedidos, do mais recente ao mais antigo. A busca considera os pedidos desta página.' : 'Informações do pedido selecionado.'}</p>}
         </div>
+        {view === 'contrato' && <Link className="button button-secondary" to="/pedidos">Meus pedidos</Link>}
       </div>
-      {orderId !== undefined && (
+      {orderId !== undefined && view !== 'contrato' && (
         <Link className="button button-secondary" to="/pedidos">Voltar para meus pedidos</Link>
       )}
       {renderContent()}

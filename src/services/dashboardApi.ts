@@ -11,6 +11,7 @@ export type OrderDto = {
   id: string; title: string; status: OrderStatusDto; createdAt: string; updatedAt?: string; description?: string
   category?: string; location?: string; proposalsCount?: number; chosenProposalValue?: number
   cancellationReason?: string
+  receivedProposals?: boolean
   stage?: OrderStage
   scope?: Record<string, unknown>; photos?: { id: string; url: string; description?: string }[]; proposals?: ProposalDto[]
 }
@@ -32,6 +33,7 @@ function isOrder(value: unknown): value is OrderDto {
   return object(value) && typeof value.id === 'string' && isUuid(value.id) && typeof value.title === 'string'
     && ['Pending', 'InProgress', 'Completed', 'Cancelled'].includes(String(value.status))
     && date(value.createdAt) && (value.updatedAt === undefined || date(value.updatedAt))
+    && (value.receivedProposals === undefined || typeof value.receivedProposals === 'boolean')
     && (value.stage === undefined || ['AwaitingSignatures', 'AwaitingPayment'].includes(String(value.stage)))
 }
 export function parseSummary(value: unknown): HomeSummary {
@@ -107,6 +109,7 @@ export function toOrder(dto: OrderDto, customerId: string): Order {
     category: dto.category ?? 'Pedido', location: dto.location ?? 'Localização não informada',
     proposals: dto.proposalsCount ?? dto.proposals?.length ?? 0, chosenProposalValue: dto.chosenProposalValue,
     proposalList: dto.proposals, photoUrls: dto.photos?.map((photo) => photo.url), cancellationReason: dto.cancellationReason,
+    receivedProposals: dto.receivedProposals === true,
     stage: dto.stage,
     scope: dto.scope && { details: text('detalhes'), urgency: text('urgencia'), specifications: text('especificacoes') },
     icon: 'bag' }
@@ -163,5 +166,18 @@ export function parseAssistantReply(value: unknown): AssistantReply {
   return value as AssistantReply
 }
 
-export const askAssistant = async (token: string, messages: AssistantMessage[], signal?: AbortSignal) =>
-  parseAssistantReply(await apiRequest('/api/v1/orders/assistant', { method: 'POST', token, body: { messages }, signal }))
+export const assistantPhotoLimit = 2 * 1024 * 1024
+
+export async function askAssistant(token: string, messages: AssistantMessage[], signal?: AbortSignal, photo?: File) {
+  const image = photo ? await new Promise<{ mediaType: string; data: string }>((resolve, reject) => {
+    if (!photoTypes.includes(photo.type) || !photo.size || photo.size > assistantPhotoLimit) {
+      reject(new Error('Selecione uma imagem JPG, PNG ou WebP de até 2 MB.'))
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => resolve({ mediaType: photo.type, data: String(reader.result).split(',')[1] })
+    reader.onerror = () => reject(new Error('Não foi possível ler a foto. Escolha outra imagem.'))
+    reader.readAsDataURL(photo)
+  }) : undefined
+  return parseAssistantReply(await apiRequest('/api/v1/orders/assistant', { method: 'POST', token, body: { messages, image }, signal }))
+}

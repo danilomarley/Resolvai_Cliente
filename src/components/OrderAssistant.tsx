@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Icon } from './Icon'
-import type { AssistantMessage, AssistantReply, AssistantScope } from '../services/dashboardApi'
+import { assistantPhotoLimit, photoTypes, type AssistantMessage, type AssistantReply, type AssistantScope } from '../services/dashboardApi'
 import type { AssistantDraft } from '../services/orderDraftStore'
 import type { NewOrder } from '../types/orders'
 import { scopeToOrder } from '../services/orderDraft'
@@ -18,10 +18,11 @@ const scopeFields: { key: keyof AssistantScope; label: string }[] = [
   { key: 'especificacoes', label: 'Serviço esperado' },
 ]
 
-export function OrderAssistant({ onAsk, onReview, onManual, initial, onStateChange }: {
-  onAsk: (messages: AssistantMessage[]) => Promise<AssistantReply>
+export function OrderAssistant({ onAsk, onReview, onManual, initial, onStateChange, onAnalyzedPhoto }: {
+  onAsk: (messages: AssistantMessage[], photo?: File) => Promise<AssistantReply>
   onReview: (order: NewOrder) => void
   onManual: () => void
+  onAnalyzedPhoto: (photo: File) => void
   /** Conversa guardada no rascunho, para retomar de onde parou. */
   initial?: AssistantDraft
   /** Avisa a cada mudança da conversa e do escopo entendido, para a página guardar o rascunho. */
@@ -31,6 +32,7 @@ export function OrderAssistant({ onAsk, onReview, onManual, initial, onStateChan
   const [scope, setScope] = useState<AssistantScope>(initial?.scope ?? {})
   const [complete, setComplete] = useState(initial?.complete ?? false)
   const [answer, setAnswer] = useState('')
+  const [photo, setPhoto] = useState<File>()
   const [waiting, setWaiting] = useState(false)
   const [error, setError] = useState('')
   const conversation = useRef<HTMLDivElement>(null)
@@ -45,8 +47,8 @@ export function OrderAssistant({ onAsk, onReview, onManual, initial, onStateChan
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const text = answer.trim()
-    if (!text || waiting) return
+    if ((!answer.trim() && !photo) || waiting) return
+    const text = answer.trim() || 'Analise a foto do problema e me ajude a descrever o que está visível.'
     if (messages.length >= 29) {
       setError('A conversa ficou longa. Revise o pedido ou preencha manualmente os campos que faltam.')
       return
@@ -58,7 +60,11 @@ export function OrderAssistant({ onAsk, onReview, onManual, initial, onStateChan
     setError('')
     setWaiting(true)
     try {
-      const reply = await onAsk(next)
+      const reply = await onAsk(next, photo)
+      if (photo) {
+        onAnalyzedPhoto(photo)
+        setPhoto(undefined)
+      }
       setMessages([...next, { role: 'assistant', content: reply.reply }])
       setScope(reply.scope)
       setComplete(reply.complete)
@@ -131,9 +137,26 @@ export function OrderAssistant({ onAsk, onReview, onManual, initial, onStateChan
                       event.currentTarget.form?.requestSubmit()
                     }
                   }} />
-                <button className="button button-primary" type="submit" aria-label="Enviar mensagem" disabled={waiting || !answer.trim()}>
+                <button className="button button-primary" type="submit" aria-label="Enviar mensagem" disabled={waiting || (!answer.trim() && !photo)}>
                   <Icon name="arrow" size={20} />
                 </button>
+              </div>
+              <div className="assistant-attachment">
+                <label htmlFor="assistant-photo">Foto para análise (opcional)</label>
+                <input id="assistant-photo" type="file" accept={photoTypes.join(',')} disabled={waiting}
+                  onChange={(event) => {
+                    const selected = event.currentTarget.files?.[0]
+                    event.currentTarget.value = ''
+                    if (!selected) return
+                    if (!photoTypes.includes(selected.type) || !selected.size || selected.size > assistantPhotoLimit) {
+                      setError('Selecione uma imagem JPG, PNG ou WebP de até 2 MB.')
+                      return
+                    }
+                    setPhoto(selected)
+                    setError('')
+                  }} />
+                {photo && <span>{photo.name} <button className="text-button" type="button" disabled={waiting} onClick={() => setPhoto(undefined)}>Remover foto</button></span>}
+                <small>A foto é enviada à IA para análise. Evite imagens com dados pessoais.</small>
               </div>
             </form>
             {error && <p className="assistant-error" id="assistant-error" role="alert">{error}</p>}

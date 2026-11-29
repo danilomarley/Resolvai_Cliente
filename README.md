@@ -73,3 +73,7 @@ A entrega depende das correções de segurança [backend #4](https://github.com/
 - `tests/frontend.test.mjs`: verificações sem contas ou respostas HTTP pré-fabricadas.
 
 Consulte [integração com a API](docs/INTEGRACAO_API.md), [Meus pedidos](docs/MEUS_PEDIDOS.md) e [guia visual](docs/STYLE_GUIDE.md).
+
+## Administração demonstrativa
+
+Abra a rota `/admin/index.html` no frontend em execução. O painel utiliza o protótipo da equipe, com dados fictícios e ações simuladas na página.

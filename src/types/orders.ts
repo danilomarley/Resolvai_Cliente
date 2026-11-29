@@ -42,6 +42,7 @@ export type Order = {
   location: string
   status: 'waiting' | 'progress' | 'completed' | 'cancelled'
   proposals: number
+  receivedProposals?: boolean
   icon: IconName
   description: string
   scope?: OrderScope

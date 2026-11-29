@@ -12,7 +12,7 @@ const emptyOrder: NewOrder = {
   scope: { details: '', urgency: '', specifications: '' },
 }
 
-export function OrderForm({ onCancel, onCreate, submitting, submitError, initial, onBackToAssistant, onDirtyChange, onValuesChange, savedPhotos }: {
+export function OrderForm({ onCancel, onCreate, submitting, submitError, initial, onBackToAssistant, onDirtyChange, onValuesChange, savedPhotos, initialPhoto }: {
   onCancel: () => void
   /** Recebe o pedido, as fotos novas e as URLs das fotos já salvas que continuam no pedido (só na edição). */
   onCreate: (order: NewOrder, photos: File[], savedPhotos: string[]) => Promise<void>
@@ -20,6 +20,7 @@ export function OrderForm({ onCancel, onCreate, submitting, submitError, initial
   submitError: string
   /** Valores sugeridos pelo assistente (#69); o cliente revisa antes de publicar. */
   initial?: NewOrder
+  initialPhoto?: File
   onBackToAssistant?: () => void
   /** Avisa quando há algo preenchido, para o modal pedir confirmação antes de descartar. */
   onDirtyChange?: (dirty: boolean) => void
@@ -30,7 +31,7 @@ export function OrderForm({ onCancel, onCreate, submitting, submitError, initial
 }) {
   const editing = savedPhotos !== undefined
   const [order, setOrder] = useState<NewOrder>(initial ?? emptyOrder)
-  const [photos, setPhotos] = useState<File[]>([])
+  const [photos, setPhotos] = useState<File[]>(() => initialPhoto ? [initialPhoto] : [])
   const [kept, setKept] = useState<string[]>(savedPhotos ?? [])
   const [error, setError] = useState('')
   const photoCount = photos.length + kept.length

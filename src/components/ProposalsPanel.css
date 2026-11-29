@@ -18,3 +18,12 @@
 .proposal-accept { display: grid; gap: var(--spacing-sm); justify-items: start; }
 .proposal-accept p { margin: 0; color: var(--color-muted); }
 .accept-notes { margin: 0; padding-left: var(--spacing-md); color: var(--color-muted); }
+
+.proposal-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 370px), 1fr)); }
+.proposal-item { align-content: start; padding: var(--spacing-md); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.proposal-card-heading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-sm); justify-content: space-between; }
+.proposal-card-heading h3 { color: var(--color-text); }
+.proposal-price dd { color: var(--color-primary); font-size: 1.15rem; }
+.proposal-item > p, .proposal-section > p { white-space: pre-wrap; }
+.proposal-section { display: grid; gap: var(--spacing-sm); padding-top: var(--spacing-md); border-top: 1px solid var(--color-border); }
+.proposal-accepted .button { margin-top: var(--spacing-sm); }
