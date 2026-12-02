@@ -364,3 +364,7 @@
     font-size: 13px;
   }
 }
+
+.assistant-attachment { display: grid; gap: var(--spacing-xs); margin-top: var(--spacing-sm); min-width: 0; }
+.assistant-attachment input { max-width: 100%; }
+.assistant-attachment small { color: var(--color-muted); }

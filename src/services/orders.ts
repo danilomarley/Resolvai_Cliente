@@ -38,7 +38,9 @@ export const orderMoney = (value?: number) => value === undefined
   : value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
 /** Editar e cancelar só valem enquanto o pedido recebe propostas e nenhuma foi aceita (#88). */
-export const canChangeOrder = (order: Order) => order.status === 'waiting' && !order.stage && !hasChosenProposal(order)
+export const canCancelOrder = (order: Order) => order.status === 'waiting' && !order.stage && !hasChosenProposal(order)
+
+export const canEditOrder = (order: Order) => canCancelOrder(order) && !order.receivedProposals && order.proposals === 0
 
 /** A aba Pagamento existe quando há contrato assinado por ambos (aguardando pagamento) ou o pedido já foi pago. */
 export const hasPaymentStep = (order: Order) =>

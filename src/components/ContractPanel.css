@@ -8,3 +8,27 @@
 .contract-party { font-size: var(--font-size-sm); font-weight: 600; }
 .contract-sign { display: grid; gap: var(--spacing-sm); justify-items: start; }
 .contract-sign p, .contract-wait { margin: 0; color: var(--color-muted); font-size: var(--font-size-sm); }
+
+.order-summary.contract-panel { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.contract-panel > :not(.contract-text, .contract-side) { grid-column: 1 / -1; }
+.contract-panel .contract-text { max-height: clamp(110px, 36dvh, 420px); }
+.contract-side { display: grid; align-content: start; gap: var(--spacing-sm); min-width: 0; }
+.contract-side .contract-signatures { grid-template-columns: 1fr; }
+.contract-side .contract-signatures li { padding: var(--spacing-sm); }
+@media (max-width: 760px) {
+  .order-summary.contract-panel { display: flex; flex-direction: column; gap: var(--spacing-sm); }
+  .contract-panel .contract-text { max-height: clamp(84px, 20dvh, 230px); }
+  .contract-side .contract-signatures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .contract-side .contract-signatures li { font-size: var(--font-size-sm); }
+  .contract-side > h3 { display: none; }
+}
+
+.my-orders-contract { gap: var(--spacing-sm); }
+.my-orders-contract .page-heading, .my-orders-contract .order-tabs { margin: 0; }
+.my-orders-contract .page-heading { flex-wrap: wrap; gap: var(--spacing-sm); }
+.my-orders-contract .page-heading .button { min-height: 36px; }
+@media (max-width: 480px) {
+  .my-orders-contract .page-heading h1 { font-size: clamp(1.15rem, 5.2vw, 1.6rem); }
+  .my-orders-contract .page-heading .button { padding: 4px 10px; }
+  .my-orders-contract .order-tab { padding: 8px 10px; }
+}

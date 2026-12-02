@@ -38,32 +38,34 @@ export function ContractView({ order, contract, signing, signError, onSign, onPa
 
       <pre className="contract-text" tabIndex={0} aria-label="Texto do contrato">{contract.text}</pre>
 
-      <h3>Assinaturas</h3>
-      <ul className="contract-signatures">
-        <Signature label="Contratante (você)" name={contract.customerName} at={contract.customerSignedAt} waiting="Aguardando a sua assinatura" />
-        <Signature label="Prestador" name={contract.providerName} at={contract.providerSignedAt} waiting="Aguardando assinatura do prestador" />
-      </ul>
+      <div className="contract-side">
+        <h3>Assinaturas</h3>
+        <ul className="contract-signatures">
+          <Signature label="Contratante (você)" name={contract.customerName} at={contract.customerSignedAt} waiting="Aguardando a sua assinatura" />
+          <Signature label="Prestador" name={contract.providerName} at={contract.providerSignedAt} waiting="Aguardando assinatura do prestador" />
+        </ul>
 
-      {!contract.customerSignedAt && (
-        <div className="contract-sign">
-          <button type="button" className="button button-primary" disabled={signing} onClick={onSign}>
-            {signing ? 'Assinando…' : 'Assinar contrato'}
-          </button>
-          <p>Ao assinar, você concorda com os termos acima. A data e o IP da assinatura ficam registrados.</p>
-        </div>
-      )}
-      {signError && <p role="alert">{signError}</p>}
+        {!contract.customerSignedAt && (
+          <div className="contract-sign">
+            <button type="button" className="button button-primary" disabled={signing} onClick={onSign}>
+              {signing ? 'Assinando…' : 'Assinar contrato'}
+            </button>
+            <p>Ao assinar, você concorda com os termos acima. A data e o IP da assinatura ficam registrados.</p>
+          </div>
+        )}
+        {signError && <p role="alert">{signError}</p>}
 
-      {contract.customerSignedAt && !signed && (
-        <p className="contract-wait" role="status">Você já assinou. Falta o prestador assinar; esta tela se atualiza sozinha.</p>
-      )}
-      {signed && (
-        <div className="proposal-accepted" role="status">
-          <h3>Contrato assinado</h3>
-          <p>As duas partes assinaram. O próximo passo é o pagamento; o serviço começa depois que ele for confirmado.</p>
-          {onPay && <Link className="button button-primary" to={onPay}>Ir para pagamento</Link>}
-        </div>
-      )}
+        {contract.customerSignedAt && !signed && (
+          <p className="contract-wait" role="status">Você já assinou. Falta o prestador assinar; esta tela se atualiza sozinha.</p>
+        )}
+        {signed && (
+          <div className="proposal-accepted" role="status">
+            <h3>Contrato assinado</h3>
+            <p>As duas partes assinaram. O próximo passo é o pagamento; o serviço começa depois que ele for confirmado.</p>
+            {onPay && <Link className="button button-primary" to={onPay}>Ir para pagamento</Link>}
+          </div>
+        )}
+      </div>
     </article>
   )
 }

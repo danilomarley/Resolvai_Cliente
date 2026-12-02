@@ -24,6 +24,7 @@ export function NewOrderPage({ token, customerId, onCreated }: {
   const [restored, setRestored] = useState(() => !!saved && draftHasContent(saved))
   const [confirming, setConfirming] = useState(false)
   const [round, setRound] = useState(0)
+  const [analyzedPhoto, setAnalyzedPhoto] = useState<File>()
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
 
@@ -36,6 +37,7 @@ export function NewOrderPage({ token, customerId, onCreated }: {
     setConfirming(false)
     setSubmitError('')
     // Recomeça com a conversa e o formulário vazios.
+    setAnalyzedPhoto(undefined)
     setRound((value) => value + 1)
   }
 
@@ -76,11 +78,12 @@ export function NewOrderPage({ token, customerId, onCreated }: {
       )}
       {draft.step === 'assistant'
         ? <OrderAssistant key={`assistant-${round}`} initial={draft.assistant}
-          onAsk={(messages) => askAssistant(token, messages)}
+          onAsk={(messages, photo) => askAssistant(token, messages, undefined, photo)}
+          onAnalyzedPhoto={setAnalyzedPhoto}
           onStateChange={(assistant) => setDraft((current) => ({ ...current, assistant }))}
           onManual={() => setDraft((current) => ({ ...current, step: 'form', form: undefined, fromAssistant: false }))}
           onReview={(order) => setDraft((current) => ({ ...current, step: 'form', form: order, fromAssistant: true }))} />
-        : <OrderForm key={`form-${draft.fromAssistant ? 'revisao' : 'manual'}-${round}`} initial={draft.form}
+        : <OrderForm key={`form-${draft.fromAssistant ? 'revisao' : 'manual'}-${round}`} initial={draft.form} initialPhoto={analyzedPhoto}
           submitting={submitting} submitError={submitError}
           onCancel={() => navigate('/pedidos')} onCreate={publish}
           onValuesChange={(form) => setDraft((current) => ({ ...current, form }))}

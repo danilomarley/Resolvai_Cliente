@@ -32,8 +32,10 @@ export function ProposalDetail({ order, proposalId, token, onAccepted }: {
   const blocked = acceptBlock(order, proposal)
   return (
     <article className="panel order-summary proposal-detail">
-      {back}
-      <h2>Proposta de {proposal.providerName}</h2>
+      <header className="proposal-card-heading">
+        <h2>Proposta de {proposal.providerName}</h2>
+        {back}
+      </header>
       <span className={`status-badge ${proposal.status === 'Chosen' ? 'completed' : 'progress'}`}><i />{statusLabels[proposal.status]}</span>
 
       {proposal.status === 'Chosen' && (
@@ -45,22 +47,23 @@ export function ProposalDetail({ order, proposalId, token, onAccepted }: {
         </div>
       )}
 
-      <dl>
-        <div><dt>Valor</dt><dd>{orderMoney(proposal.value)}</dd></div>
+      <dl className="order-detail-facts">
+        <div className="proposal-price"><dt>Valor</dt><dd>{orderMoney(proposal.value)}</dd></div>
         <div><dt>Prazo</dt><dd>{proposal.deadline ?? 'Não informado'}</dd></div>
         <div><dt>Garantia</dt><dd>{proposal.warranty ?? 'Não informada'}</dd></div>
         <div><dt>Enviada em</dt><dd>{orderDate(proposal.createdAt)}</dd></div>
       </dl>
-      <h3>Descrição</h3>
-      <p>{proposal.description ?? 'O prestador não incluiu uma descrição.'}</p>
+      <section className="proposal-section"><h3>Descrição</h3>
+        <p>{proposal.description ?? 'O prestador não incluiu uma descrição.'}</p>
+      </section>
 
-      <h3>Sobre o prestador</h3>
-      <dl>
+      <section className="proposal-section"><h3>Sobre o prestador</h3>
+      <dl className="order-detail-facts">
         <div><dt>Nome</dt><dd>{proposal.providerName}</dd></div>
         <div><dt>Avaliação</dt><dd>{ratingLabel(proposal.providerRating)}</dd></div>
         <div><dt>Serviços concluídos</dt><dd>{proposal.providerProfile.completedServices}</dd></div>
         <div><dt>Na plataforma desde</dt><dd>{orderDate(proposal.providerProfile.memberSince)}</dd></div>
-      </dl>
+      </dl></section>
 
       {proposal.status !== 'Chosen' && (
         <div className="proposal-accept">
