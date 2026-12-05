@@ -1,12 +1,30 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Icon } from './Icon'
-import { assistantPhotoLimit, photoTypes, type AssistantMessage, type AssistantReply, type AssistantScope } from '../services/dashboardApi'
+import {
+  ArrowRight,
+  Check,
+  FileText,
+  HelpCircle,
+  ImagePlus,
+  Loader2,
+  Send,
+  Sparkles,
+  X,
+} from 'lucide-react'
+import { Alert, Badge, Button, Card } from './ui'
+import { cn } from '../lib/utils'
+import {
+  assistantPhotoLimit,
+  photoTypes,
+  type AssistantMessage,
+  type AssistantReply,
+  type AssistantScope,
+} from '../services/dashboardApi'
 import type { AssistantDraft } from '../services/orderDraftStore'
 import type { NewOrder } from '../types/orders'
 import { scopeToOrder } from '../services/orderDraft'
-import './OrderAssistant.css'
 
-const greeting = 'Olá! Vou ajudar a montar seu pedido. Conte o que está acontecendo e onde fica o imóvel (bairro e cidade).'
+const greeting =
+  'Olá! Vou ajudar a montar seu pedido. Conte o que está acontecendo e onde fica o imóvel (bairro e cidade).'
 
 const scopeFields: { key: keyof AssistantScope; label: string }[] = [
   { key: 'titulo', label: 'Título' },
@@ -18,14 +36,19 @@ const scopeFields: { key: keyof AssistantScope; label: string }[] = [
   { key: 'especificacoes', label: 'Serviço esperado' },
 ]
 
-export function OrderAssistant({ onAsk, onReview, onManual, initial, onStateChange, onAnalyzedPhoto }: {
+export function OrderAssistant({
+  onAsk,
+  onReview,
+  onManual,
+  initial,
+  onStateChange,
+  onAnalyzedPhoto,
+}: {
   onAsk: (messages: AssistantMessage[], photo?: File) => Promise<AssistantReply>
   onReview: (order: NewOrder) => void
   onManual: () => void
   onAnalyzedPhoto: (photo: File) => void
-  /** Conversa guardada no rascunho, para retomar de onde parou. */
   initial?: AssistantDraft
-  /** Avisa a cada mudança da conversa e do escopo entendido, para a página guardar o rascunho. */
   onStateChange?: (state: AssistantDraft) => void
 }) {
   const [messages, setMessages] = useState<AssistantMessage[]>(initial?.messages ?? [])
@@ -38,22 +61,30 @@ export function OrderAssistant({ onAsk, onReview, onManual, initial, onStateChan
   const conversation = useRef<HTMLDivElement>(null)
 
   // onStateChange muda a cada render da página; só a conversa e o escopo importam.
-  useEffect(() => { onStateChange?.({ messages, scope, complete }) }, [messages, scope, complete]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    onStateChange?.({ messages, scope, complete })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, scope, complete])
+
   useEffect(() => {
     conversation.current?.scrollTo({ top: conversation.current.scrollHeight })
   }, [messages, waiting])
 
   const filled = scopeFields.filter((field) => scope[field.key]).length
+  const progressPct = Math.round((filled / scopeFields.length) * 100)
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if ((!answer.trim() && !photo) || waiting) return
-    const text = answer.trim() || 'Analise a foto do problema e me ajude a descrever o que está visível.'
+    const text =
+      answer.trim() ||
+      'Analise a foto do problema e me ajude a descrever o que está visível.'
     if (messages.length >= 29) {
-      setError('A conversa ficou longa. Revise o pedido ou preencha manualmente os campos que faltam.')
+      setError(
+        'A conversa ficou longa. Revise o pedido ou preencha manualmente os campos que faltam.',
+      )
       return
     }
-    // A API não guarda histórico: a conversa inteira vai a cada mensagem.
     const next: AssistantMessage[] = [...messages, { role: 'user', content: text }]
     setMessages(next)
     setAnswer('')
@@ -69,123 +100,326 @@ export function OrderAssistant({ onAsk, onReview, onManual, initial, onStateChan
       setScope(reply.scope)
       setComplete(reply.complete)
     } catch (err) {
-      // Mantém a mensagem do cliente no campo para ele tentar de novo.
       setMessages(messages)
       setAnswer(text)
-      setError(err instanceof Error ? err.message : 'O assistente não respondeu. Tente novamente.')
+      setError(
+        err instanceof Error ? err.message : 'O assistente não respondeu. Tente novamente.',
+      )
     } finally {
       setWaiting(false)
     }
   }
 
   return (
-    <section className="order-assistant" aria-labelledby="assistant-title">
-      <div className="assistant-page-heading">
-        <div>
-          <p className="eyebrow">NOVO PEDIDO</p>
-          <h1 id="assistant-title">Vamos resolver, juntos.</h1>
-          <p>Conte o que você precisa. O assistente ajuda a organizar o escopo.</p>
+    <section className="space-y-5" aria-labelledby="assistant-title">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase">
+            NOVO PEDIDO
+          </p>
+          <h1 id="assistant-title" className="font-display text-2xl font-bold text-slate-900 sm:text-3xl">
+            Vamos resolver, juntos.
+          </h1>
+          <p className="text-sm text-slate-500">
+            Conte o que você precisa. O assistente ajuda a organizar o escopo.
+          </p>
         </div>
-        <span className="assistant-demo"><Icon name="sparkles" size={15} /> Assistente com IA</span>
+        <Badge variant="brand" className="px-3 py-1 text-xs">
+          <Sparkles className="h-3.5 w-3.5 text-accent-500" aria-hidden="true" />
+          Assistente com IA
+        </Badge>
       </div>
-      <ol className="assistant-steps" aria-label="Etapas de criação">
-        <li className="current" aria-current="step"><span>1</span> Conte seu problema</li>
-        <li><span>2</span> Revise o escopo</li>
-        <li><span>3</span> Publique o pedido</li>
+
+      {/* Stepper de criação */}
+      <ol
+        className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-3 text-sm shadow-2xs sm:gap-6"
+        aria-label="Etapas de criação"
+      >
+        <li className="flex items-center gap-2 font-semibold text-brand-700" aria-current="step">
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
+            1
+          </span>
+          Conte seu problema
+        </li>
+        <li className="flex items-center gap-2 text-slate-500">
+          <span className="flex h-6 w-6 items-center justify-center rounded-full border border-slate-300 text-xs font-semibold text-slate-500">
+            2
+          </span>
+          Revise o escopo
+        </li>
+        <li className="flex items-center gap-2 text-slate-500">
+          <span className="flex h-6 w-6 items-center justify-center rounded-full border border-slate-300 text-xs font-semibold text-slate-500">
+            3
+          </span>
+          Publique o pedido
+        </li>
       </ol>
-      <div className="assistant-layout">
-        <section className="assistant-chat panel" aria-label="Conversa com o assistente de escopo">
-          <header className="assistant-chat-header">
-            <span className="assistant-avatar"><Icon name="sparkles" size={23} /></span>
-            <div>
-              <h2>Assistente ResolvAI</h2>
-              <p>Vamos transformar sua necessidade em um pedido.</p>
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        {/* Chat */}
+        <Card
+          className="flex flex-col overflow-hidden lg:col-span-7 xl:col-span-8"
+          aria-label="Conversa com o assistente de escopo"
+        >
+          <header className="flex items-center gap-3.5 border-b border-slate-100 px-5 py-4 sm:px-6">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-600 to-navy-900 text-white shadow-xs">
+              <Sparkles className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-display text-base font-semibold text-slate-900">
+                Assistente ResolvAI
+              </h2>
+              <p className="text-xs text-slate-500">
+                Vamos transformar sua necessidade em um pedido claro.
+              </p>
             </div>
           </header>
-          <div className="assistant-progress">
-            <div><span>Progresso do escopo</span><strong>{Math.round((filled / scopeFields.length) * 100)}%</strong></div>
-            <progress max={scopeFields.length} value={filled} aria-label="Progresso do escopo" />
-          </div>
-          <div className="assistant-conversation" ref={conversation} tabIndex={0} role="log"
-            aria-label="Conversa de criação do pedido" aria-relevant="additions">
-            <div className="assistant-message assistant">
-              <span className="message-author">ResolvAI</span><p>{greeting}</p>
+
+          <div className="border-b border-slate-100 bg-slate-50/60 px-5 py-3 sm:px-6">
+            <div className="mb-1.5 flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-500">Progresso do escopo</span>
+              <strong className="font-semibold text-brand-700 tabular-nums">{progressPct}%</strong>
             </div>
+            <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+              <div
+                className="h-full rounded-full bg-brand-600 transition-all duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+            <progress
+              className="sr-only"
+              max={scopeFields.length}
+              value={filled}
+              aria-label="Progresso do escopo"
+            />
+          </div>
+
+          <div
+            ref={conversation}
+            tabIndex={0}
+            role="log"
+            aria-label="Conversa de criação do pedido"
+            aria-relevant="additions"
+            className="scrollbar-thin flex h-[clamp(240px,38vh,400px)] flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6"
+          >
+            <div className="max-w-[88%] self-start">
+              <span className="mb-1 block text-[11px] font-semibold text-slate-400">ResolvAI</span>
+              <p className="rounded-2xl rounded-tl-sm border border-slate-200/70 bg-slate-100/80 px-4 py-3 text-sm leading-relaxed text-slate-800 whitespace-pre-wrap break-words">
+                {greeting}
+              </p>
+            </div>
+
             {messages.map((message, index) => (
-              <div className={`assistant-message ${message.role}`} key={index}>
-                <span className="message-author">{message.role === 'assistant' ? 'ResolvAI' : 'Você'}</span>
-                <p>{message.content}</p>
+              <div
+                key={index}
+                className={cn(
+                  'max-w-[88%]',
+                  message.role === 'user' ? 'self-end' : 'self-start',
+                )}
+              >
+                <span
+                  className={cn(
+                    'mb-1 block text-[11px] font-semibold text-slate-400',
+                    message.role === 'user' && 'text-right',
+                  )}
+                >
+                  {message.role === 'assistant' ? 'ResolvAI' : 'Você'}
+                </span>
+                <p
+                  className={cn(
+                    'rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words',
+                    message.role === 'user'
+                      ? 'rounded-tr-sm bg-brand-600 text-white shadow-xs'
+                      : 'rounded-tl-sm border border-slate-200/70 bg-slate-100/80 text-slate-800',
+                  )}
+                >
+                  {message.content}
+                </p>
               </div>
             ))}
+
             {waiting && (
-              <div className="assistant-message assistant" role="status">
-                <span className="message-author">ResolvAI</span><p>Pensando…</p>
+              <div className="max-w-[88%] self-start" role="status">
+                <span className="mb-1 block text-[11px] font-semibold text-slate-400">ResolvAI</span>
+                <p className="inline-flex items-center gap-2 rounded-2xl rounded-tl-sm border border-slate-200/70 bg-slate-100/80 px-4 py-3 text-sm text-slate-600">
+                  <Loader2 className="h-4 w-4 animate-spin text-brand-600" aria-hidden="true" />
+                  Pensando…
+                </p>
               </div>
             )}
           </div>
-          <div className="assistant-composer">
-            <form onSubmit={send}>
-              <label htmlFor="assistant-answer">Sua mensagem</label>
-              <div className="assistant-input-row">
-                <textarea id="assistant-answer" rows={2} maxLength={2000} value={answer} disabled={waiting}
+
+          <div className="space-y-3 border-t border-slate-100 bg-white p-5 sm:p-6">
+            <form onSubmit={send} className="space-y-3">
+              <label htmlFor="assistant-answer" className="block text-sm font-semibold text-slate-700">
+                Sua mensagem
+              </label>
+              <div className="flex items-end gap-2">
+                <textarea
+                  id="assistant-answer"
+                  rows={2}
+                  maxLength={2000}
+                  value={answer}
+                  disabled={waiting}
                   placeholder="Ex.: A laje do quarto está gotejando quando chove…"
-                  aria-invalid={!!error} aria-describedby={error ? 'assistant-error' : undefined}
-                  onChange={(event) => { setAnswer(event.target.value); setError('') }}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? 'assistant-error' : undefined}
+                  onChange={(event) => {
+                    setAnswer(event.target.value)
+                    setError('')
+                  }}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' && !event.shiftKey) {
                       event.preventDefault()
                       event.currentTarget.form?.requestSubmit()
                     }
-                  }} />
-                <button className="button button-primary" type="submit" aria-label="Enviar mensagem" disabled={waiting || (!answer.trim() && !photo)}>
-                  <Icon name="arrow" size={20} />
-                </button>
+                  }}
+                  className="min-w-0 flex-1 resize-y rounded-xl border border-slate-300 bg-slate-50/60 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-brand-600 focus:bg-white focus:ring-2 focus:ring-brand-500/20 focus:outline-none disabled:opacity-50"
+                />
+                <Button
+                  type="submit"
+                  size="icon"
+                  className="h-11 w-11 shrink-0 rounded-xl"
+                  aria-label="Enviar mensagem"
+                  disabled={waiting || (!answer.trim() && !photo)}
+                >
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                </Button>
               </div>
-              <div className="assistant-attachment">
-                <label htmlFor="assistant-photo">Foto para análise (opcional)</label>
-                <input id="assistant-photo" type="file" accept={photoTypes.join(',')} disabled={waiting}
-                  onChange={(event) => {
-                    const selected = event.currentTarget.files?.[0]
-                    event.currentTarget.value = ''
-                    if (!selected) return
-                    if (!photoTypes.includes(selected.type) || !selected.size || selected.size > assistantPhotoLimit) {
-                      setError('Selecione uma imagem JPG, PNG ou WebP de até 2 MB.')
-                      return
-                    }
-                    setPhoto(selected)
-                    setError('')
-                  }} />
-                {photo && <span>{photo.name} <button className="text-button" type="button" disabled={waiting} onClick={() => setPhoto(undefined)}>Remover foto</button></span>}
-                <small>A foto é enviada à IA para análise. Evite imagens com dados pessoais.</small>
+
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="assistant-photo"
+                    className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700"
+                  >
+                    <ImagePlus className="h-4 w-4 text-brand-600" aria-hidden="true" />
+                    Foto para análise (opcional)
+                  </label>
+                  <input
+                    id="assistant-photo"
+                    type="file"
+                    accept={photoTypes.join(',')}
+                    disabled={waiting}
+                    className="max-w-full text-xs text-slate-500 file:mr-2.5 file:cursor-pointer file:rounded-lg file:border file:border-brand-200 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100"
+                    onChange={(event) => {
+                      const selected = event.currentTarget.files?.[0]
+                      event.currentTarget.value = ''
+                      if (!selected) return
+                      if (
+                        !photoTypes.includes(selected.type) ||
+                        !selected.size ||
+                        selected.size > assistantPhotoLimit
+                      ) {
+                        setError('Selecione uma imagem JPG, PNG ou WebP de até 2 MB.')
+                        return
+                      }
+                      setPhoto(selected)
+                      setError('')
+                    }}
+                  />
+                </div>
+                {photo && (
+                  <div className="mt-2 inline-flex items-center gap-2 rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-800">
+                    <span className="max-w-[200px] truncate">{photo.name}</span>
+                    <button
+                      type="button"
+                      disabled={waiting}
+                      onClick={() => setPhoto(undefined)}
+                      className="inline-flex items-center gap-0.5 text-brand-600 hover:text-brand-800"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      Remover foto
+                    </button>
+                  </div>
+                )}
+                <small className="mt-1.5 block text-[11px] text-slate-500">
+                  A foto é enviada à IA para análise. Evite imagens com dados pessoais.
+                </small>
               </div>
             </form>
-            {error && <p className="assistant-error" id="assistant-error" role="alert">{error}</p>}
-            <button className="text-button" type="button" onClick={onManual}>Prefiro preencher o formulário</button>
-            <p className="assistant-disclosure">
-              As respostas são geradas por IA e podem conter erros. Você revisa todos os campos antes de publicar.
+
+            {error && (
+              <Alert variant="danger" id="assistant-error" role="alert">
+                {error}
+              </Alert>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <Button type="button" variant="link" onClick={onManual}>
+                Prefiro preencher o formulário
+              </Button>
+            </div>
+
+            <p className="text-[11px] leading-relaxed text-slate-400">
+              As respostas são geradas por IA e podem conter erros. Você revisa todos os campos
+              antes de publicar.
             </p>
           </div>
-        </section>
-        <aside className="scope-panel panel" aria-label="Escopo em construção">
-          <div className="scope-panel-title">
-            <span className="icon-tile blue"><Icon name="file" /></span>
-            <div><h2>Escopo em construção</h2><p>Seu pedido ganha forma a cada resposta.</p></div>
+        </Card>
+
+        {/* Painel de escopo ao vivo */}
+        <Card
+          className="space-y-4 p-5 lg:col-span-5 xl:col-span-4"
+          aria-label="Escopo em construção"
+        >
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 ring-1 ring-brand-100">
+              <FileText className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="font-display text-base font-semibold text-slate-900">
+                Escopo em construção
+              </h2>
+              <p className="text-xs text-slate-500">Seu pedido ganha forma a cada resposta.</p>
+            </div>
           </div>
-          <dl>
-            {scopeFields.map((field) => (
-              <div className={scope[field.key] ? 'scope-field filled' : 'scope-field'} key={field.key}>
-                <dt>{field.label}{scope[field.key] && <Icon name="check" size={13} />}</dt>
-                <dd>{scope[field.key] || 'Aguardando sua resposta'}</dd>
-              </div>
-            ))}
+
+          <dl className="space-y-2.5">
+            {scopeFields.map((field) => {
+              const value = scope[field.key]
+              return (
+                <div
+                  key={field.key}
+                  className={cn(
+                    'rounded-lg border px-3 py-2.5 transition-colors',
+                    value
+                      ? 'border-brand-200/80 bg-brand-50/50'
+                      : 'border-slate-200/80 bg-slate-50/70',
+                  )}
+                >
+                  <dt className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-500">
+                    <span>{field.label}</span>
+                    {value && <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />}
+                  </dt>
+                  <dd
+                    className={cn(
+                      'mt-0.5 text-xs leading-relaxed whitespace-pre-wrap break-words',
+                      value ? 'font-medium text-slate-900' : 'text-slate-400',
+                    )}
+                  >
+                    {value || 'Aguardando sua resposta'}
+                  </dd>
+                </div>
+              )
+            })}
           </dl>
-          <p className="scope-tip">
-            <Icon name="help" size={17} /> Mais detalhes ajudam os profissionais a preparar propostas mais precisas.
+
+          <p className="flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-xs leading-relaxed text-slate-500">
+            <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+            Mais detalhes ajudam os profissionais a preparar propostas mais precisas.
           </p>
-          <button className="button button-primary" disabled={!complete || waiting} onClick={() => onReview(scopeToOrder(scope))}>
-            Revisar escopo <Icon name="arrow" size={16} />
-          </button>
-        </aside>
+
+          <Button
+            type="button"
+            className="w-full"
+            disabled={!complete || waiting}
+            onClick={() => onReview(scopeToOrder(scope))}
+          >
+            Revisar escopo
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </Card>
       </div>
     </section>
   )

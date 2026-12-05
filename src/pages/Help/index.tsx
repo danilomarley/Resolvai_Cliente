@@ -1,4 +1,5 @@
-import './Help.css'
+import { HelpCircle } from 'lucide-react'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../../components/ui'
 
 const topics: { question: string; answer: string[] }[] = [
   {
@@ -59,24 +60,36 @@ const topics: { question: string; answer: string[] }[] = [
   },
 ]
 
-/** Central de ajuda (/ajuda): perguntas e respostas sobre o caminho do pedido, do pedido ao serviço pronto. */
+/** Central de ajuda (/ajuda): perguntas e respostas sobre o caminho do pedido. */
 export function HelpPage() {
   return (
-    <section className="help-page">
-      <div className="page-heading">
-        <div>
-          <h1>Central de ajuda</h1>
-          <p>Respostas rápidas sobre como usar a plataforma, do pedido até a avaliação do serviço.</p>
+    <section className="max-w-3xl space-y-6">
+      <div className="flex items-start gap-3.5">
+        <span className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100">
+          <HelpCircle className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <div className="space-y-1">
+          <h1 className="font-display text-2xl font-bold text-slate-900 sm:text-3xl">
+            Central de ajuda
+          </h1>
+          <p className="text-sm text-slate-500">
+            Respostas rápidas sobre como usar a plataforma, do pedido até a avaliação do serviço.
+          </p>
         </div>
       </div>
-      <div className="help-list">
+
+      <Accordion type="multiple" defaultValue={[topics[0].question]} className="space-y-3">
         {topics.map((topic) => (
-          <details className="panel help-topic" key={topic.question}>
-            <summary>{topic.question}</summary>
-            {topic.answer.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-          </details>
+          <AccordionItem key={topic.question} value={topic.question}>
+            <AccordionTrigger>{topic.question}</AccordionTrigger>
+            <AccordionContent>
+              {topic.answer.map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+            </AccordionContent>
+          </AccordionItem>
         ))}
-      </div>
+      </Accordion>
     </section>
   )
 }
