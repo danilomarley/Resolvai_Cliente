@@ -1,9 +1,20 @@
-import { AppRoutes } from "./routes";
+import { Toaster } from 'sonner'
+import { AppRoutes } from './routes'
 
 function App() {
   return (
-    <AppRoutes />
-  );
+    <>
+      <AppRoutes />
+      <Toaster
+        position="bottom-right"
+        richColors
+        closeButton
+        toastOptions={{
+          className: 'font-sans text-sm',
+        }}
+      />
+    </>
+  )
 }
 
-export default App;
+export default App

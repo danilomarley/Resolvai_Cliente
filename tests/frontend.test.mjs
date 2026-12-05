@@ -15,7 +15,7 @@ registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier.startsWith('.') && context.parentURL) {
       const url = new URL(specifier, context.parentURL)
-      for (const extension of ['.ts', '.tsx']) {
+      for (const extension of ['.ts', '.tsx', '/index.ts', '/index.tsx']) {
         if (existsSync(fileURLToPath(url) + extension)) return { url: url.href + extension, shortCircuit: true }
       }
     }
@@ -198,7 +198,7 @@ test('review form has five named radio inputs, optional comment and prevents emp
 test('only completed order details offer the review route', () => {
   const id = randomUUID(), customerId = randomUUID()
   const order = { id, customerId, title: 'Serviço', category: 'Pedido', location: '', description: '', status: 'completed', icon: 'bag', proposals: 0 }
-  assert.match(renderOrders({ orders: [order], customerId, orderId: id }), new RegExp(`href="/pedidos/${id}/avaliar"[^>]*>Avaliar serviço<`))
+  assert.match(renderOrders({ orders: [order], customerId, orderId: id }), new RegExp(`href="/pedidos/${id}/avaliar"[^>]*>(?:<svg[\\s\\S]*?</svg>)?Avaliar serviço<`))
   assert.doesNotMatch(renderOrders({ orders: [order], customerId, orderId: id }), /modal=avaliar/)
   assert.doesNotMatch(renderOrders({ orders: [{ ...order, status: 'progress' }], customerId, orderId: id }), /Avaliar serviço/)
 })
@@ -269,13 +269,13 @@ test('modal renders size, description, scrollable body and footer; blocks closin
   const render = (props) => renderToStaticMarkup(React.createElement(Modal, { title: 'Título', onClose() {}, ...props },
     React.createElement('p', null, 'Conteúdo')))
   const html = render({ size: 'lg', description: 'Apoio', footer: React.createElement('button', null, 'Salvar') })
-  assert.match(html, /class="modal modal-lg"/)
+  assert.match(html, /class="[^"]*\bmodal modal-lg\b/)
   assert.match(html, /aria-labelledby="[^"]+"/)
   assert.match(html, /aria-describedby="[^"]+"/)
-  assert.match(html, /class="modal-body"><p>Conteúdo<\/p>/)
-  assert.match(html, /class="modal-footer"><button>Salvar<\/button>/)
+  assert.match(html, /class="[^"]*\bmodal-body\b[^"]*"><p>Conteúdo<\/p>/)
+  assert.match(html, /class="[^"]*\bmodal-footer\b[^"]*"><button>Salvar<\/button>/)
   const plain = render({})
-  assert.match(plain, /class="modal modal-md"/)
+  assert.match(plain, /class="[^"]*\bmodal modal-md\b/)
   assert.doesNotMatch(plain, /modal-footer|aria-describedby/)
   assert.match(render({ dismissible: false }), /aria-label="Fechar janela"[^>]*disabled=""|disabled=""[^>]*aria-label="Fechar janela"/)
 })
@@ -313,7 +313,7 @@ test('registration form exposes labelled fields and disables them while saving',
   assert.match(html, /não pode ser alterado depois/)
   assert.doesNotMatch(html, /role="alert"/)
   assert.match(render({ disabled: true }), /<fieldset disabled=""/)
-  assert.match(render({ error: 'CPF já em uso' }), /role="alert"[^>]*>CPF já em uso/)
+  assert.match(render({ error: 'CPF já em uso' }), /role="alert"[\s\S]*CPF já em uso/)
 })
 
 test('sidebar only offers working destinations and marks the active one', () => {
@@ -321,11 +321,11 @@ test('sidebar only offers working destinations and marks the active one', () => 
     mobileOpen: false, setMobileOpen() {}, activeNav, navigate() {}, openDialog() {}, profile: { name: 'Maria Souza', location: '' },
   }))
   const html = render('Propostas')
-  for (const label of ['Visão geral', 'Criar pedido', 'Meus pedidos', 'Propostas', 'Avaliações', 'Central de ajuda']) assert.match(html, new RegExp(`<span>${label}</span>`))
+  for (const label of ['Visão geral', 'Criar pedido', 'Meus pedidos', 'Propostas', 'Avaliações', 'Central de ajuda']) assert.match(html, new RegExp(`<span[^>]*>${label}</span>`))
   for (const removed of ['Mensagens', 'Contratos', 'Pagamentos']) assert.doesNotMatch(html, new RegExp(removed))
   assert.equal((html.match(/aria-current="page"/g) ?? []).length, 1)
-  assert.match(html, /nav-item active"[^>]*aria-current="page"[^>]*><svg[\s\S]*?<span>Propostas<\/span>/)
-  assert.match(render('Criar pedido'), /aria-current="page"[^>]*>(?:(?!<\/button>)[\s\S])*<span>Criar pedido<\/span>/)
+  assert.match(html, /aria-current="page"[^>]*><svg[\s\S]*?<span[^>]*>Propostas<\/span>/)
+  assert.match(render('Criar pedido'), /aria-current="page"[^>]*>(?:(?!<\/button>)[\s\S])*<span[^>]*>Criar pedido<\/span>/)
 })
 
 test('order list shortcuts can replace the page heading', () => {
@@ -339,8 +339,8 @@ test('order list shortcuts can replace the page heading', () => {
 test('create order is a page that starts on the assistant, with a way back and no modal', () => {
   const html = renderAt(React.createElement(NewOrderPage, { token: 't', customerId: randomUUID(), onCreated() {} }), '/pedidos/novo')
   assert.doesNotMatch(html, /<dialog|class="modal/)
-  assert.match(html, /<h1 id="assistant-title">Vamos resolver, juntos\.<\/h1>/)
-  assert.match(html, /href="\/pedidos"[^>]*>Voltar para meus pedidos</)
+  assert.match(html, /<h1 id="assistant-title"[^>]*>Vamos resolver, juntos\.<\/h1>/)
+  assert.match(html, /href="\/pedidos"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Voltar para meus pedidos</)
   assert.match(html, /Prefiro preencher o formulário/)
   // Sem rascunho guardado não há aviso de recuperação.
   assert.doesNotMatch(html, /Recuperamos o rascunho|Descartar/)
@@ -363,7 +363,7 @@ test('order details show section tabs instead of per-page back buttons', () => {
   for (const [view, active] of [[undefined, 'Detalhes'], ['propostas', 'Propostas \\(2\\)'], ['acompanhar', 'Acompanhamento']]) {
     const html = renderOrders({ orders: [order], customerId, orderId: id, view })
     assert.match(html, /aria-label="Seções do pedido"/)
-    assert.match(html, new RegExp(`class="order-tab active" aria-current="page"[^>]*>${active}<`))
+    assert.match(html, new RegExp(`class="[^"]*\\border-tab\\b[^"]*\\bactive\\b[^"]*" aria-current="page"[^>]*>${active}<`))
     assert.equal((html.match(/aria-current="page"/g) ?? []).length, 1)
     assert.match(html, new RegExp(`href="/pedidos/${id}/propostas"`))
     assert.match(html, new RegExp(`href="/pedidos/${id}/acompanhar"`))
@@ -382,8 +382,8 @@ test('login only returns to known app screens with known parameters', () => {
 
 test('unknown addresses show a not found page with a way home', () => {
   const html = renderToStaticMarkup(React.createElement(StaticRouter, { location: '/qualquer' }, React.createElement(NotFound)))
-  assert.match(html, /<h1>Página não encontrada<\/h1>/)
-  assert.match(html, /href="\/"[^>]*>Ir para o início/)
+  assert.match(html, /<h1[^>]*>Página não encontrada<\/h1>/)
+  assert.match(html, /href="\/"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Ir para o início/)
 })
 
 test('order cards offer details, proposals and review without a duplicated tracking button', () => {
@@ -394,7 +394,7 @@ test('order cards offer details, proposals and review without a duplicated track
   assert.match(html, /Ver propostas \(3\)/)
   assert.match(html, /Avaliar serviço/)
   assert.doesNotMatch(html, /Acompanhar pedido/)
-  assert.equal((html.match(/class="button/g) ?? []).length, 3)
+  assert.equal((html.match(/<a /g) ?? []).length, 3)
 })
 
 const proposal = (overrides = {}) => ({ id: randomUUID(), providerId: randomUUID(), providerName: 'Prestador', status: 'Sent', value: 100,
@@ -487,7 +487,7 @@ test('the order form switches to edit mode with the saved photos and a save butt
     scope: { details: 'Banheiro', urgency: 'Urgente', specifications: 'Trocar o chuveiro' } }
   const html = renderToStaticMarkup(React.createElement(OrderForm, { onCancel() {}, onCreate: async () => {}, submitting: false, submitError: '',
     initial, savedPhotos: ['https://exemplo.com/a.jpg'] }))
-  assert.match(html, /<h1 id="order-form-title">Editar pedido<\/h1>/)
+  assert.match(html, /<h1 id="order-form-title"[^>]*>Editar pedido<\/h1>/)
   assert.match(html, /value="Trocar chuveiro"/)
   assert.match(html, /Salvar alterações/)
   assert.doesNotMatch(html, /Publicar pedido/)
@@ -502,14 +502,14 @@ test('order details hide editing after a proposal and keep cancellation until ac
   const id = randomUUID(), customerId = randomUUID()
   const order = (extra) => ({ id, customerId, title: 'Serviço', category: 'Pedido', location: '', description: 'Descrição do pedido', status: 'waiting', icon: 'bag', proposals: 0, ...extra })
   const open = renderOrders({ orders: [order()], customerId, orderId: id })
-  assert.match(open, />Editar pedido<\/a>/)
-  assert.match(open, />Cancelar pedido<\/a>/)
-  assert.match(open, new RegExp(`href="/pedidos/${id}/editar"[^>]*>Editar pedido<`))
+  assert.match(open, /Editar pedido<\/a>/)
+  assert.match(open, /Cancelar pedido<\/a>/)
+  assert.match(open, new RegExp(`href="/pedidos/${id}/editar"[^>]*>(?:<svg[\\s\\S]*?</svg>)?Editar pedido<`))
   assert.doesNotMatch(open, /modal=editar-pedido/)
   assert.match(open, new RegExp(`modal=cancelar-pedido&amp;pedido=${id}`))
   const received = renderOrders({ orders: [order({ proposals: 1 })], customerId, orderId: id })
-  assert.doesNotMatch(received, />Editar pedido<\/a>/)
-  assert.match(received, />Cancelar pedido<\/a>/)
+  assert.doesNotMatch(received, /Editar pedido<\/a>/)
+  assert.match(received, /Cancelar pedido<\/a>/)
   for (const closed of [order({ proposalList: [proposal({ status: 'Chosen' })] }), order({ status: 'progress' }), order({ status: 'completed' })]) {
     const html = renderOrders({ orders: [closed], customerId, orderId: id })
     assert.doesNotMatch(html, /Editar pedido|Cancelar pedido/)
@@ -592,7 +592,7 @@ test('opening a proposal asks for login without a session and loads the detail f
     React.createElement(MyOrders, { orders: [order], customerId, search: '', orderId: id, view: 'propostas', proposalId: randomUUID(), ...props })))
   assert.match(render({}), /Entre na sua conta para consultar a proposta/)
   assert.match(render({ token: 'abc' }), /Carregando proposta/)
-  assert.match(render({}), new RegExp(`href="/pedidos/${id}/propostas"[^>]*>Voltar às propostas`))
+  assert.match(render({}), new RegExp(`href="/pedidos/${id}/propostas"[^>]*>(?:<svg[\\s\\S]*?</svg>)?Voltar às propostas`))
 })
 
 const alertItem = (overrides = {}) => ({ id: randomUUID(), orderId: randomUUID(), orderTitle: 'Trocar chuveiro', providerName: 'Ana Eletricista',
@@ -625,7 +625,7 @@ test('the alerts bell shows how many new proposals there are, capped, and is lab
   assert.match(html(0), /aria-label="Alertas: nenhuma proposta nova"/)
   assert.doesNotMatch(html(0), /alerts-badge/)
   assert.match(html(1), /aria-label="Alertas: 1 proposta nova"/)
-  assert.match(html(1), /<span class="alerts-badge" aria-hidden="true">1<\/span>/)
+  assert.match(html(1), /<span class="alerts-badge[^"]*" aria-hidden="true">1<\/span>/)
   assert.match(html(4), /aria-label="Alertas: 4 propostas novas"/)
   assert.match(html(25), />9\+<\/span>/)
   assert.match(html(undefined), /aria-label="Alertas: nenhuma proposta nova"/)
@@ -724,8 +724,8 @@ test('after the customer signs the screen waits for the provider, and after both
   assert.doesNotMatch(done, />Assinar contrato</)
   assert.doesNotMatch(done, /Ir para pagamento/)
   assert.match(renderContract(signed, { onPay: '/pedidos/x/pagamento' }), /href="\/pedidos\/x\/pagamento"[^>]*>Ir para pagamento/)
-  assert.match(renderContract(parseContract(contractDto()), { signError: 'Você já assinou este contrato.' }), /role="alert">Você já assinou este contrato\./)
-  assert.match(renderContract(parseContract(contractDto()), { signing: true }), /disabled=""[^>]*>Assinando…/)
+  assert.match(renderContract(parseContract(contractDto()), { signError: 'Você já assinou este contrato.' }), /role="alert"[\s\S]*Você já assinou este contrato\./)
+  assert.match(renderContract(parseContract(contractDto()), { signing: true }), /disabled=""[^>]*>(?:<svg[\s\S]*?<\/svg>)?Assinando…/)
 })
 
 test('the contract tab only exists after a proposal was accepted, and loads from the API', () => {
@@ -849,11 +849,11 @@ test('without a charge the payment screen offers to generate the Pix with the ag
   const html = renderPayment()
   assert.match(html, /Pagamento do pedido #/)
   assert.match(html, /R\$\s?800,00/)
-  assert.match(html, />Gerar Pix</)
+  assert.match(html, /(?:<svg[\s\S]*?<\/svg>)?Gerar Pix</)
   assert.match(html, /30 minutos/)
   assert.doesNotMatch(html, /QR Code/)
-  assert.match(renderPayment({ generating: true }), /disabled=""[^>]*>Gerando Pix…/)
-  assert.match(renderPayment({ actionError: 'O pagamento está indisponível no momento.' }), /role="alert">O pagamento está indisponível/)
+  assert.match(renderPayment({ generating: true }), /disabled=""[^>]*>(?:<svg[\s\S]*?<\/svg>)?Gerando Pix…/)
+  assert.match(renderPayment({ actionError: 'O pagamento está indisponível no momento.' }), /role="alert"[\s\S]*O pagamento está indisponível/)
   // Fora de "aguardando pagamento" não há como gerar.
   const closed = renderPayment({ order: payOrder({ stage: undefined, status: 'progress' }) })
   assert.match(closed, /Não há pagamento registrado/)
@@ -863,7 +863,7 @@ test('without a charge the payment screen offers to generate the Pix with the ag
 test('a pending Pix shows the QR Code, the copy and paste code and the time left', () => {
   const html = renderPayment({ payment: parsePayment(paymentDto()) })
   assert.match(html, /Aguardando pagamento/)
-  assert.match(html, /<img[^>]*class="payment-qr"[^>]*src="data:image\/png;base64,AAAA"[^>]*alt="QR Code do Pix"/)
+  assert.match(html, /<img[^>]*class="payment-qr[^"]*"[^>]*src="data:image\/png;base64,AAAA"[^>]*alt="QR Code do Pix"/)
   assert.match(html, /Pix copia e cola/)
   assert.match(html, /<textarea[^>]*readonly=""[^>]*>00020101021226pix<\/textarea>/)
   assert.match(html, />Copiar código</)
@@ -942,7 +942,7 @@ test('the payment tab appears only when the contract is signed by both or the or
 test('the payment route renders the payment panel with the order', () => {
   const { html } = showOrder({ stage: 'AwaitingPayment' }, { view: 'pagamento', token: 'abc' })
   assert.match(html, /Carregando pagamento/)
-  assert.match(html, /order-tab active[^>]*aria-current="page"[^>]*>Pagamento</)
+  assert.match(html, /order-tab[^"]*active[^>]*aria-current="page"[^>]*>Pagamento</)
   assert.match(showOrder({ stage: 'AwaitingPayment' }, { view: 'pagamento' }).html, /Entre na sua conta para consultar o pagamento/)
 })
 
@@ -976,7 +976,7 @@ test('the orders list shows the stage and a direct button to the next step', () 
   assert.match(html, /concluir-pedido[^>]*>Confirmar conclusão</)
   // Só os pedidos com algo a fazer ganham o botão; os demais mantêm "Ver detalhes" como ação principal.
   assert.equal((html.match(/Pagar com Pix|Ver e assinar contrato|Confirmar conclusão/g) ?? []).length, 3)
-  assert.equal((html.match(/button-primary/g) ?? []).length, 4)
+  assert.equal((html.match(/bg-brand-600/g) ?? []).length, 4)
 })
 
 test('the tracking history follows the contract, the payment and the conclusion', () => {
@@ -1048,7 +1048,7 @@ test('login can return to the new pages and to the registration page with a dest
 
 test('the registration page is a standalone page, without the app menu', () => {
   const html = renderToStaticMarkup(React.createElement(StaticRouter, { location: '/cadastro/finalizar?next=%2Fpedidos%2Fnovo' }, React.createElement(FinalizarCadastro)))
-  assert.match(html, /<main class="login-container"/)
+  assert.match(html, /<main class="login-container\b/)
   assert.match(html, /Finalizar cadastro/)
   assert.match(html, /Carregando seus dados/)
   assert.doesNotMatch(html, /Menu principal|class="sidebar/)
@@ -1129,11 +1129,11 @@ test('the edit page opens on the order data, with a way back and no modal', () =
   const render = (props) => renderAt(React.createElement(EditOrderPage, { orderId: id, token: 't', loading: false, onSaved() {}, onRetry() {}, ...props }))
   const html = render({ order })
   assert.doesNotMatch(html, /<dialog|class="modal/)
-  assert.match(html, /<h1 id="order-form-title">Editar pedido<\/h1>/)
+  assert.match(html, /<h1 id="order-form-title"[^>]*>Editar pedido<\/h1>/)
   assert.match(html, /value="Trocar chuveiro"/)
   assert.match(html, /Salvar alterações/)
   assert.match(html, /Remover foto salva 1/)
-  assert.match(html, new RegExp(`href="/pedidos/${id}"[^>]*>Voltar para o pedido<`))
+  assert.match(html, new RegExp(`href="/pedidos/${id}"[^>]*>(?:<svg[\\s\\S]*?</svg>)?Voltar para o pedido<`))
 })
 
 test('the edit page explains when the order is loading, missing or can no longer be changed', () => {
@@ -1170,17 +1170,17 @@ test('the review page loads the order and explains when it is missing or not com
   assert.match(render({ error: new ApiError(500, 'Falha') }), />Tentar novamente</)
   const html = render({ order: done })
   assert.doesNotMatch(html, /<dialog|class="modal/)
-  assert.match(html, /<h1>Avaliar serviço<\/h1>/)
+  assert.match(html, /<h1[^>]*>Avaliar serviço<\/h1>/)
   assert.match(html, /Trocar chuveiro/)
-  assert.match(html, new RegExp(`href="/pedidos/${id}"[^>]*>Voltar para o pedido<`))
+  assert.match(html, new RegExp(`href="/pedidos/${id}"[^>]*>(?:<svg[\\s\\S]*?</svg>)?Voltar para o pedido<`))
 })
 
 test('the help page answers the main questions of the order journey in plain pages, not a modal', () => {
   const html = renderAt(React.createElement(HelpPage))
   assert.doesNotMatch(html, /<dialog|class="modal/)
-  assert.match(html, /<h1>Central de ajuda<\/h1>/)
+  assert.match(html, /<h1[^>]*>Central de ajuda<\/h1>/)
   for (const question of ['Como crio um pedido', 'editar ou cancelar', 'Como funciona o contrato', 'Como pago', 'depois que o serviço termina', 'minha senha']) {
-    assert.match(html, new RegExp(`<summary>[^<]*${question}`, 'i'))
+    assert.match(html, new RegExp(`<button[^>]*><span[^>]*>[^<]*${question}`, 'i'))
   }
   assert.match(html, /30 minutos/)
   assert.match(html, /Confirmar conclusão/)
@@ -1198,19 +1198,19 @@ test('the new password is checked against the API limits and its confirmation', 
 test('the change password form asks for the new password twice and shows the API result', () => {
   const render = (props = {}) => renderToStaticMarkup(React.createElement(ChangePasswordForm, { saving: false, onSubmit() {}, ...props }))
   const html = render()
-  assert.match(html, /<h2 id="password-title">Alterar senha<\/h2>/)
+  assert.match(html, /<h2 id="password-title"[^>]*>Alterar senha<\/h2>/)
   assert.equal((html.match(/type="password"/g) ?? []).length, 2)
   assert.equal((html.match(/autoComplete="new-password"/g) ?? []).length, 2)
   assert.match(html, /minLength="8"/)
   assert.match(html, /maxLength="128"/)
   assert.doesNotMatch(html, /current-password|Senha atual/)
   assert.match(render({ saving: true }), /disabled=""[^>]*>Alterando senha…/)
-  // Sem fieldset repetindo o título da seção, e um só botão, com largura natural (dentro de .form-actions).
+  // Sem fieldset repetindo o título da seção, e um só botão secundário.
   assert.doesNotMatch(html, /<fieldset|<legend/)
   assert.equal((html.match(/<button/g) ?? []).length, 1)
-  assert.match(html, /<div class="form-actions"><button class="button button-secondary" type="submit"/)
-  assert.match(render({ error: 'A senha é fraca.' }), /role="alert">A senha é fraca\./)
-  assert.match(render({ success: 'Senha alterada com sucesso.' }), /role="status"[^>]*>Senha alterada com sucesso\./)
+  assert.match(html, /<button[^>]*border-slate-200[^>]*type="submit"/)
+  assert.match(render({ error: 'A senha é fraca.' }), /role="alert"[\s\S]*A senha é fraca\./)
+  assert.match(render({ success: 'Senha alterada com sucesso.' }), /role="status"[\s\S]*Senha alterada com sucesso\./)
   // O erro da API vem antes do aviso de sucesso antigo.
   assert.doesNotMatch(render({ error: 'x', success: 'Senha alterada com sucesso.' }), /Senha alterada com sucesso/)
 })
@@ -1226,7 +1226,7 @@ test('the change password route shows the API explanation on 400 and 429', async
 test('the account is a page with its own heading, not a modal', () => {
   const html = renderAt(React.createElement(AccountPage, { token: 't', customerId: randomUUID(), onUpdated() {} }))
   assert.doesNotMatch(html, /<dialog|class="modal/)
-  assert.match(html, /<h1>Minha conta<\/h1>/)
+  assert.match(html, /<h1[^>]*>Minha conta<\/h1>/)
   assert.match(html, /Carregando dados da conta/)
 })
 
@@ -1292,11 +1292,11 @@ test('the breadcrumb is a labelled list where only earlier steps are links and t
   const id = randomUUID()
   const html = renderAt(React.createElement(Breadcrumb, { crumbs: breadcrumbFor(`/pedidos/${id}/contrato`) }))
   assert.match(html, /<nav[^>]*aria-label="Você está em"/)
-  assert.match(html, /<ol class="breadcrumb-trail">/)
+  assert.match(html, /<ol class="breadcrumb-trail\b/)
   assert.match(html, /href="\/"[^>]*>Meu espaço</)
   assert.match(html, /href="\/pedidos"[^>]*>Meus pedidos</)
   assert.match(html, new RegExp(`href="/pedidos/${id}"[^>]*>#${id.slice(0, 8).toUpperCase()}<`))
-  assert.match(html, /<strong aria-current="page">Contrato<\/strong>/)
+  assert.match(html, /<strong aria-current="page"[^>]*>Contrato<\/strong>/)
   assert.equal((html.match(/aria-current="page"/g) ?? []).length, 1)
   assert.doesNotMatch(html, /href="[^"]*contrato"/)
 })
@@ -1317,7 +1317,7 @@ test('an account without orders can create the first one from the list, a filter
   const customerId = randomUUID()
   const empty = renderOrders({ orders: [], customerId })
   assert.match(empty, /Você ainda não tem pedidos/)
-  assert.match(empty, /href="\/pedidos\/novo"[^>]*>Criar pedido</)
+  assert.match(empty, /href="\/pedidos\/novo"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Criar pedido</)
   const filtered = renderOrders({ orders: [], customerId, filter: { value: { status: 'Completed' }, onChange() {} } })
   assert.match(filtered, /Nenhum pedido neste filtro/)
   assert.match(filtered, /Escolha outro filtro/)
@@ -1330,17 +1330,17 @@ test('an account without orders can create the first one from the list, a filter
 })
 
 test('button hierarchy: ghost and danger variants exist and destructive actions do not look like the main one', () => {
-  const css = readFileSync(new URL('../src/styles/controls.css', import.meta.url), 'utf8')
-  for (const name of ['.button-ghost', '.button-ghost-danger', '.button-danger', '.form-actions']) assert.ok(css.includes(`${name} {`), name)
+  const variantsSource = readFileSync(new URL('../src/components/ui/variants.ts', import.meta.url), 'utf8')
+  for (const name of ['ghost:', "'ghost-danger':", 'danger:']) assert.ok(variantsSource.includes(name), name)
   const cancel = renderToStaticMarkup(React.createElement(CancelOrderModal, { order: { id: randomUUID(), title: 'Pedido' }, token: 't', onClose() {}, onCancelled() {} }))
-  assert.match(cancel, /class="button button-danger"[^>]*>Cancelar pedido/)
-  assert.doesNotMatch(cancel, /button-primary/)
+  assert.match(cancel, /bg-red-600[^>]*>Cancelar pedido/)
+  assert.doesNotMatch(cancel, /bg-brand-600/)
 })
 
 test('the logo has an accessible name and is used on the access screens and the sidebar', async () => {
   const { Logo } = await import('../src/components/Logo.tsx')
   const html = renderAt(React.createElement(Logo, {}))
   assert.match(html, /role="img" aria-label="ResolvAI"/)
-  assert.match(html, /Resolv<span class="logo-ai">AI<\/span>/)
+  assert.match(html, /Resolv<span class="logo-ai[^"]*">AI<\/span>/)
   assert.match(renderAt(React.createElement(Logo, { markOnly: true })), /^<svg[^>]*aria-hidden="true"/)
 })
